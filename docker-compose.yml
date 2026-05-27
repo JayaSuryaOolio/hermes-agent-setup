@@ -1,0 +1,30 @@
+services:
+
+  # ── Development image ───────────────────────────────────────────────────────
+  # Tools: gh cli, acli, direnv, nix (bootstrapped on first run via entrypoint)
+  # No playwright / chromium → image stays lean (~300–500 MB)
+  surya-hermes-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: surya-custom-hermes-dev:latest
+    volumes:
+      - ./hermes-docker-volume:/root/shared
+      # Nix store bound into the same persistent folder — safe to delete to reclaim space
+      - ./hermes-docker-volume/nix:/nix
+
+  # ── Test image ──────────────────────────────────────────────────────────────
+  # Tools: gh cli, acli, playwright, chromium (via playwright base image)
+  # Usage: docker compose --profile test up
+  surya-hermes-test:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    image: surya-custom-hermes-test:latest
+    volumes:
+      - ./hermes-docker-volume:/root/shared
+      # run command: hermes config set terminal.docker_volumes '["/Users/jayasurya/docker-hermes/hermes-docker-volume:/workspace"]'
+    # This container is managed by Hermes itself via the Docker backend,
+    # so you don't typically "run" it manually. This is for reference/documentation.
+    # Point hermes at surya-custom-hermes-dev:latest or surya-custom-hermes-test:latest
+    # depending on what you need.

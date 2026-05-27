@@ -1,0 +1,46 @@
+FROM debian:bookworm-slim
+
+# Base tools
+RUN apt-get update && \
+    apt-get install -y curl gnupg git direnv wget xz-utils ca-certificates && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# GitHub CLI (official apt repo)
+RUN set -eux; \
+    mkdir -p -m 755 /etc/apt/keyrings; \
+    curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+        | gpg --dearmor -o /etc/apt/keyrings/githubcli-archive-keyring.gpg; \
+    chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg; \
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+        > /etc/apt/sources.list.d/github-cli.list; \
+    apt-get update; \
+    apt-get install -y gh; \
+    apt-get clean; \
+    rm -rf /var/lib/apt/lists/*
+
+# Atlassian CLI (official apt repo)
+RUN set -eux; \
+    curl -fsSL https://acli.atlassian.com/gpg/public-key.asc \
+        | gpg --dearmor -o /etc/apt/keyrings/acli-archive-keyring.gpg; \
+    chmod go+r /etc/apt/keyrings/acli-archive-keyring.gpg; \
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/acli-archive-keyring.gpg] https://acli.atlassian.com/linux/deb stable main" \
+        > /etc/apt/sources.list.d/acli.list; \
+    apt-get update; \
+    apt-get install -y acli; \
+    acli --version; \
+    apt-get clean; \
+    rm -rf /var/lib/apt/lists/*
+
+# direnv hook for bash
+RUN echo 'eval "$(direnv hook bash)"' >> /root/.bashrc
+
+# Nix lives entirely on the /nix Docker volume (see docker-compose.yml).
+# The entrypoint bootstraps it on first run — nothing nix-related is baked
+# into this image layer, keeping the image small.
+
+COPY entrypoint.dev.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["/bin/bash"]
