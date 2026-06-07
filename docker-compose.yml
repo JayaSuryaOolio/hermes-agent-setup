@@ -10,8 +10,13 @@ services:
     image: surya-custom-hermes-dev:latest
     volumes:
       - ./hermes-docker-volume:/root/shared
-      # Nix store bound into the same persistent folder — safe to delete to reclaim space
-      - ./hermes-docker-volume/nix:/nix
+      # Named volume for /nix — Docker seeds it from the baked-in image layer on first start,
+      # then persists any runtime-installed packages across container restarts.
+      # No host bind-mount; no --privileged needed.
+      - nix-store:/nix
+    environment:
+      - GH_TOKEN=${GH_TOKEN} # Pass through GitHub token for gh cli auth
+      - ACLI_TOKEN=${ACLI_TOKEN}     # Pass through Acli token for a
 
   # ── Test image ──────────────────────────────────────────────────────────────
   # Tools: gh cli, acli, playwright, chromium (via playwright base image)
@@ -28,3 +33,6 @@ services:
     # so you don't typically "run" it manually. This is for reference/documentation.
     # Point hermes at surya-custom-hermes-dev:latest or surya-custom-hermes-test:latest
     # depending on what you need.
+
+volumes:
+  nix-store:   # Named volume for /nix; seeded from the baked-in Nix layer on first start.

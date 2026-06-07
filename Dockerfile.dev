@@ -35,9 +35,27 @@ RUN set -eux; \
 # direnv hook for bash
 RUN echo 'eval "$(direnv hook bash)"' >> /root/.bashrc
 
-# Nix lives entirely on the /nix Docker volume (see docker-compose.yml).
-# The entrypoint bootstraps it on first run — nothing nix-related is baked
-# into this image layer, keeping the image small.
+# ── Install Nix (Determinate Systems installer — handles root + no-init containers) ──
+# The official nixos.org installer refuses to run as root and requires a nixbld group.
+# The Determinate Systems installer is purpose-built for Docker: no daemon, no init system.
+# --init none  → skip systemd unit setup (no init in containers)
+# --extra-conf → disable the sandbox (required when running as root in Docker)
+# --no-confirm → non-interactive
+RUN mkdir -p /nix && \
+    curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix \
+        | sh -s -- install linux \
+            --extra-conf "sandbox = false" \
+            --init none \
+            --no-confirm
+
+# Source Nix in every shell session:
+#   /etc/profile.d/ → login shells   |   .bashrc → interactive non-login shells
+RUN printf '. /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh\n' > /etc/profile.d/nix.sh && \
+    chmod +x /etc/profile.d/nix.sh && \
+    printf '. /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh\n' >> /root/.bashrc
+
+# Verify Nix is functional — this will fail the build if something went wrong
+RUN . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh && nix --version
 
 COPY entrypoint.dev.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
